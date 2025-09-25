@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CDT Digital Workflow Exam — One Question at a Time</title>
+  <style>
+    :root {
+      --bg:#0f172a; --card:#0b365f0d; --ink:#e5e7eb; --muted:#9ca3af;
+      --accent:#0b365f; --accent-2:#2563eb; --danger:#dc2626; --success:#16a34a; --ring:#93c5fd;
+    }
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(135deg,#0b1220,#0f172a);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;}
+    .wrap{max-width:960px;margin:0 auto;padding:24px}
+    .card{background:rgba(255,255,255,0.04);backdrop-filter: blur(6px);border:1px solid rgba(255,255,255,0.06); box-shadow:0 10px 25px rgba(0,0,0,0.35); border-radius:16px; overflow:hidden}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid rgba(255,255,255,0.06)}
+    header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+    header .meta{font-size:13px;color:var(--muted)}
+    .progress{height:8px;background:rgba(255,255,255,0.07);border-radius:999px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .35s ease}
+    main{padding:22px}
+    .q-num{font-size:12px;color:var(--muted);letter-spacing:.3px;text-transform:uppercase}
+    .q-text{font-size:22px;margin:8px 0 18px;font-weight:700}
+    .choices{display:grid;gap:10px;margin:10px 0 18px}
+    .choice{display:flex;align-items:center;gap:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);border-radius:12px;padding:14px 14px;cursor:pointer;transition:transform .05s ease,border-color .15s}
+    .choice:hover{border-color:rgba(255,255,255,0.28)}
+    .choice input{appearance:none;width:18px;height:18px;border:2px solid rgba(255,255,255,0.55);border-radius:50%;display:inline-grid;place-content:center}
+    .choice input:checked{border-color:var(--ring);}
+    .choice input:checked::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ring)}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+    button{appearance:none;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:var(--ink);padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    button.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));border-color:transparent}
+    button[disabled]{opacity:.5;cursor:not-allowed}
+    .muted{color:var(--muted)}
+    .pill{font-size:12px; padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.16)}
+    .hidden{display:none}
+    .results h2{margin:8px 0 0}
+    .stats{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 16px}
+    .stat{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08); padding:12px 14px;border-radius:12px}
+    .stat b{font-size:18px}
+    .pass{color:var(--success)} .fail{color:var(--danger)}
+    details{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px 12px}
+    summary{cursor:pointer;user-select:none}
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{border-bottom:1px dashed rgba(255,255,255,0.08);padding:8px 6px;text-align:left}
+    tr.wrong{background:rgba(220,38,38,0.06)} tr.right{background:rgba(22,163,74,0.06)}
+    .drawer{border-top:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.01);padding:16px 20px}
+    .flex{display:flex;gap:12px; flex-wrap:wrap; align-items:center}
+    textarea{width:100%;min-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);color:var(--ink);padding:10px}
+    .small{font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="app">
+      <header>
+        <div>
+          <h1>CDT Digital Workflow Exam</h1>
+          <div class="meta">One question at a time • Answers saved automatically • Passing score default 70%</div>
+        </div>
+        <div class="pill" id="counter">0 / 0</div>
+      </header>
+      <div style="padding:0 20px 16px"><div class="progress"><div class="bar" id="bar"></div></div></div>
+      <main id="stage" aria-live="polite"></main>
+      <div class="drawer">
+        <details>
+          <summary><strong>Import questions</strong> (JSON upload or paste CSV)</summary>
+          <div style="margin-top:10px" class="flex">
+            <label class="pill small" for="jsonFile">Upload JSON</label>
+            <input type="file" id="jsonFile" accept="application/json" />
+            <button id="downloadSample" class="small">Download JSON sample</button>
+          </div>
+          <div style="margin:10px 0" class="small muted">— OR paste CSV (columns: <em>question, choice1, choice2, choice3, choice4, answer</em> where answer is 1-4):</div>
+          <textarea id="csvBox" placeholder="What is 2+2?,1,2,3,4,4&#10;Which letter comes after A?,A,B,C,D,2"></textarea>
+          <div class="flex">
+            <button id="loadCsv">Load CSV</button>
+            <button id="resetBtn" class="muted">Reset test</button>
+            <label class="muted small">Passing score: <input id="passInput" type="number" min="1" max="100" value="70" style="width:68px;border-radius:8px;margin-left:6px;padding:6px 8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.18);color:var(--ink)"> %</label>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TEST_ID = 'mcq-one-at-a-time-v1-cdt-digital-workflow';
+    // Embedded questions (80)
+    let QUESTIONS = [
+  {
+    "id": 1,
+    "q": "Which file format is most commonly used for exporting 3D dental scans?",
+    "choices": [
+      "STL",
+      "JPEG",
+      "PDF",
+      "PNG"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 2,
+    "q": "Which scanning technology is typically used in intraoral scanners?",
+    "choices": [
+      "Magnetic resonance imaging (MRI)",
+      "Confocal microscopy and structured light",
+      "X-ray tomography",
+      "Ultrasound"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 3,
+    "q": "Which factor most influences accuracy of intraoral scanning?",
+    "choices": [
+      "Patient age",
+      "Saliva control and scanning technique",
+      "Shade of teeth",
+      "Amount of alveolar bone"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 4,
+    "q": "Which of the following is a common limitation of intraoral scanners?",
+    "choices": [
+      "Cannot scan full arch",
+      "Difficulty capturing shiny or reflective surfaces",
+      "No ability to export STL files",
+      "Always requires powder spray"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 5,
+    "q": "In CAD design software, “nesting” refers to:",
+    "choices": [
+      "Designing connectors in a bridge",
+      "Positioning virtual restorations in milling blanks",
+      "Aligning STL with CBCT scans",
+      "Sintering ceramic materials"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 6,
+    "q": "Which CAM manufacturing method uses subtractive technology?",
+    "choices": [
+      "3D printing",
+      "Milling",
+      "Laser sintering",
+      "Photopolymerization"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 7,
+    "q": "Which additive manufacturing process is commonly used for dental resin models?",
+    "choices": [
+      "SLA (stereolithography)",
+      "CNC milling",
+      "Lost-wax casting",
+      "Heat pressing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 8,
+    "q": "Which factor most affects the fit of a milled zirconia crown?",
+    "choices": [
+      "Sintering shrinkage compensation",
+      "Shade selection",
+      "Staining technique",
+      "Glazing protocol"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 9,
+    "q": "Which is an advantage of digital impressions over conventional impressions?",
+    "choices": [
+      "Always more accurate than PVS",
+      "Faster patient comfort and easier data transfer",
+      "No need for bite registration",
+      "Eliminates occlusal errors"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 10,
+    "q": "Which type of scanner requires application of powder in some systems?",
+    "choices": [
+      "Structured light scanner",
+      "Triangulation scanner",
+      "Powder-free confocal scanner",
+      "MRI scanner"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 11,
+    "q": "What is the purpose of margin marking in CAD software?",
+    "choices": [
+      "To design pontic shape",
+      "To define the finish line for restorations",
+      "To align opposing arch",
+      "To prepare for 3D printing"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 12,
+    "q": "Which is a key difference between 4-axis and 5-axis milling machines?",
+    "choices": [
+      "5-axis allows milling undercuts and complex geometries",
+      "4-axis is always faster",
+      "5-axis only mills metals",
+      "4-axis does not require burs"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 13,
+    "q": "Which material is commonly provided in pre-sintered blocks for milling?",
+    "choices": [
+      "Gold alloys",
+      "Pre-shaded zirconia",
+      "Feldspathic porcelain",
+      "Titanium ingots"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 14,
+    "q": "Which technology is most used to merge intraoral scans with CBCT images?",
+    "choices": [
+      "Image stacking",
+      "DICOM–STL matching",
+      "MRI overlay",
+      "Panoramic stitching"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 15,
+    "q": "Which parameter is most important when setting the cement gap in CAD software?",
+    "choices": [
+      "Shade",
+      "Spacer value in microns",
+      "Connector design",
+      "Milling bur length"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 16,
+    "q": "Which resin material is most often used for 3D-printed surgical guides?",
+    "choices": [
+      "Flexible denture resin",
+      "Biocompatible clear resin",
+      "Temporary crown resin",
+      "Gingiva-colored resin"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 17,
+    "q": "In 3D printing, “layer thickness” primarily affects:",
+    "choices": [
+      "Material strength only",
+      "Accuracy and surface resolution",
+      "Shade uniformity",
+      "Milling time"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 18,
+    "q": "The main disadvantage of milling PMMA temporary crowns compared to 3D printing is:",
+    "choices": [
+      "Higher accuracy",
+      "More expensive and waste of material",
+      "Cannot polish",
+      "Poor color stability"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 19,
+    "q": "Which step comes immediately before milling in the digital workflow?",
+    "choices": [
+      "STL export",
+      "Nesting and CAM toolpath generation",
+      "Margin marking",
+      "CBCT scanning"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 20,
+    "q": "What is the main function of a digital articulator in CAD software?",
+    "choices": [
+      "Shade mapping",
+      "Simulating occlusal movement",
+      "Exporting STL",
+      "Increasing scanner accuracy"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 21,
+    "q": "Which factor is most important for long-term success of digital dentures?",
+    "choices": [
+      "Try-in verification of vertical dimension",
+      "Color of base resin",
+      "Milling bur length",
+      "Printer orientation"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 22,
+    "q": "Which CAM process is most appropriate for titanium implant bars?",
+    "choices": [
+      "SLA printing",
+      "Milling from titanium blanks",
+      "Wax injection",
+      "Photopolymerization"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 23,
+    "q": "Which scanning strategy reduces stitching errors in full-arch scans?",
+    "choices": [
+      "Randomized scanning",
+      "Straight-line passes only",
+      "Overlapping and zig-zag patterns",
+      "Powder spray always"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 24,
+    "q": "Which common software tool allows aligning opposing arches in CAD design?",
+    "choices": [
+      "Boolean subtraction",
+      "Articulator simulation",
+      "Best-fit alignment",
+      "STL export"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 25,
+    "q": "What is the typical sintering temperature for zirconia after milling?",
+    "choices": [
+      "300 °C",
+      "600 °C",
+      "1,200–1,500 °C",
+      "2,000 °C"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 26,
+    "q": "Which factor most influences the strength of milled zirconia?",
+    "choices": [
+      "Shade infiltration",
+      "Proper sintering cycle",
+      "Milling bur diameter",
+      "Connector shape"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 27,
+    "q": "Which advantage does 3D printing of dental models provide over milling?",
+    "choices": [
+      "Better precision",
+      "Less material waste and faster production",
+      "Stronger materials",
+      "Better translucency"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 28,
+    "q": "What is the primary limitation of resin-printed permanent crowns?",
+    "choices": [
+      "Brittleness and lower long-term strength",
+      "Too esthetic",
+      "Cannot be polished",
+      "No need for cement"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 29,
+    "q": "In a CAD software, the “connector cross-section” for bridges must be designed to resist:",
+    "choices": [
+      "Esthetic failure",
+      "Occlusal stress and flexure",
+      "Shade mismatch",
+      "Milling distortion"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 30,
+    "q": "Which 3D printing technology cures resin layer-by-layer using light?",
+    "choices": [
+      "SLA and DLP",
+      "Milling",
+      "Subtractive sintering",
+      "CNC"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 31,
+    "q": "Which bur size is most critical when milling fine margins?",
+    "choices": [
+      "Large bur (>2.5 mm)",
+      "Small diameter bur (0.6–1 mm)",
+      "Any bur works the same",
+      "Carbide polishing bur"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 32,
+    "q": "Which parameter is adjusted in software to improve the passive fit of implant bars?",
+    "choices": [
+      "Cement space",
+      "Offset value",
+      "Connector thickness",
+      "Shade tab"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 33,
+    "q": "Which factor affects trueness and precision in intraoral scanning?",
+    "choices": [
+      "Powder spray only",
+      "Scanner calibration and scanning path",
+      "Bur length",
+      "Milling time"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 34,
+    "q": "The main function of “support structures” in 3D printing is to:",
+    "choices": [
+      "Increase translucency",
+      "Prevent deformation and hold geometry during printing",
+      "Improve shade",
+      "Strengthen ceramic"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 35,
+    "q": "Which statement about monolithic zirconia is correct?",
+    "choices": [
+      "Requires porcelain veneering always",
+      "Has high strength and lower risk of chipping compared to layered zirconia",
+      "Is weaker than feldspathic porcelain",
+      "Cannot be stained or glazed"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 36,
+    "q": "Which software step ensures proper occlusal clearance in digital design?",
+    "choices": [
+      "Margin marking",
+      "Occlusal reduction check",
+      "Boolean subtraction",
+      "STL export"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 37,
+    "q": "The main cause of distortion in 3D printed models is:",
+    "choices": [
+      "Milling bur wear",
+      "Improper curing and shrinkage of resin",
+      "Shade selection",
+      "Scanner calibration"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 38,
+    "q": "Which CAM method is preferred for cobalt-chromium frameworks?",
+    "choices": [
+      "Milling",
+      "SLA printing",
+      "DLP printing with metal powders",
+      "Selective laser melting (SLM)"
+    ],
+    "answer": 3
+  },
+  {
+    "id": 39,
+    "q": "The “mesh” of an STL file refers to:",
+    "choices": [
+      "The color of the scan",
+      "The network of triangular polygons that define 3D shape",
+      "Milling path",
+      "Connector shape"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 40,
+    "q": "Which material is most commonly 3D printed for try-in dentures?",
+    "choices": [
+      "Clear surgical resin",
+      "Pink gingival-colored resin",
+      "PMMA blocks",
+      "Zirconia blanks"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 41,
+    "q": "Which advantage does a 5-axis milling machine provide over a 3-axis machine?",
+    "choices": [
+      "Faster polishing",
+      "Ability to mill complex undercuts and angulated designs",
+      "Reduced need for sintering",
+      "No need for calibration"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 42,
+    "q": "In CAD software, the “library” function is used to:",
+    "choices": [
+      "Save STL exports",
+      "Import pre-designed tooth morphology templates",
+      "Set margin thickness",
+      "Define milling burs"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 43,
+    "q": "Which scanning method is best for capturing edentulous arches?",
+    "choices": [
+      "Single pass only",
+      "Segmental scanning with stitching",
+      "Panoramic scan",
+      "Optical microscopy"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 44,
+    "q": "Which factor most affects accuracy of 3D printed surgical guides?",
+    "choices": [
+      "Shade of resin",
+      "Printing resolution and post-curing process",
+      "Milling bur size",
+      "Connector design"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 45,
+    "q": "What is the purpose of “support pin” calibration in milling machines?",
+    "choices": [
+      "Improve occlusal adjustment",
+      "Ensure accuracy of toolpath alignment",
+      "Define margin line",
+      "Polish milled crowns"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 46,
+    "q": "Which material cannot currently be 3D printed directly as a permanent restoration?",
+    "choices": [
+      "Zirconia",
+      "Hybrid resin composites",
+      "Temporary resins",
+      "Surgical guide resin"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 47,
+    "q": "What is the typical cement space set for digital crowns in CAD software?",
+    "choices": [
+      "5–10 µm",
+      "20–40 µm",
+      "50–100 µm",
+      "150–200 µm"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 48,
+    "q": "Which advantage do digital dentures offer over conventional dentures?",
+    "choices": [
+      "Eliminate all adjustments",
+      "Fewer appointments and reproducible designs",
+      "Require no try-in",
+      "Never fracture"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 49,
+    "q": "Which CBCT + STL superimposition is most useful for implant planning?",
+    "choices": [
+      "DICOM-to-STL alignment",
+      "JPEG overlay",
+      "STL compression",
+      "Milling path generation"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 50,
+    "q": "Which factor most influences wear resistance in 3D-printed crowns?",
+    "choices": [
+      "Resin filler composition",
+      "STL file size",
+      "Printer type only",
+      "Connector shape"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 51,
+    "q": "The main cause of tool wear in milling machines is:",
+    "choices": [
+      "Using zirconia and metal blanks",
+      "Resin printing",
+      "CBCT scanning",
+      "STL exporting"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 52,
+    "q": "Which material is most often used for 3D printing orthodontic aligner models?",
+    "choices": [
+      "Titanium",
+      "Castable resin",
+      "Dental model resin",
+      "PMMA blanks"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 53,
+    "q": "The primary role of the “nesting” process in CAM software is:",
+    "choices": [
+      "Determine occlusion",
+      "Position restorations within the material disc efficiently",
+      "Assign STL color",
+      "Prevent STL compression"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 54,
+    "q": "Which factor most influences translucency of zirconia restorations?",
+    "choices": [
+      "Sintering temperature and yttria content",
+      "Milling bur size",
+      "STL resolution",
+      "Scanner calibration"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 55,
+    "q": "In 3D printing, the term “support density” refers to:",
+    "choices": [
+      "Strength of the final restoration",
+      "The number and thickness of supports during printing",
+      "Shade intensity",
+      "Accuracy of scanner"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 56,
+    "q": "What is the primary limitation of digital wax-ups?",
+    "choices": [
+      "Cannot visualize occlusion",
+      "Limited esthetic preview compared to analog",
+      "Require special software and technical skill",
+      "Cannot be milled"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 57,
+    "q": "Which step ensures fit of a digitally designed implant bar?",
+    "choices": [
+      "Margin marking",
+      "Passive fit verification via printed try-in",
+      "STL compression",
+      "Milling only"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 58,
+    "q": "Which factor differentiates DLP from SLA printing?",
+    "choices": [
+      "SLA cures resin point-by-point; DLP cures an entire layer at once",
+      "SLA is always faster",
+      "DLP requires powder",
+      "SLA cannot cure biocompatible resin"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 59,
+    "q": "Which material is most commonly milled for custom implant abutments?",
+    "choices": [
+      "Gold alloy",
+      "Zirconia and titanium",
+      "Feldspathic porcelain",
+      "PMMA"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 60,
+    "q": "Which scanning strategy improves accuracy for multiple implant scans?",
+    "choices": [
+      "Single straight line pass",
+      "Overlapping scan path with cross-arch stitching",
+      "No overlap allowed",
+      "Panoramic radiograph overlay"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 61,
+    "q": "The main cause of marginal misfit in milled crowns is:",
+    "choices": [
+      "Improper nesting or tool wear",
+      "Resin shrinkage",
+      "STL file corruption",
+      "Shade mismatch"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 62,
+    "q": "Which is a limitation of digital articulators compared to mechanical articulators?",
+    "choices": [
+      "Cannot simulate excursions",
+      "Limited to virtual data accuracy",
+      "Cannot adjust occlusion",
+      "Require wax bites"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 63,
+    "q": "Which factor most impacts build speed in 3D printing?",
+    "choices": [
+      "Layer thickness",
+      "STL file color",
+      "Scanner calibration",
+      "Milling bur size"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 64,
+    "q": "Which advantage does selective laser melting (SLM) provide in dentistry?",
+    "choices": [
+      "Milling PMMA",
+      "Printing dense cobalt-chromium frameworks",
+      "Printing zirconia",
+      "Always eliminating post-processing"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 65,
+    "q": "What is the purpose of “digital shade mapping”?",
+    "choices": [
+      "Calibrate scanner",
+      "Overlay color distribution onto CAD designs",
+      "Define connector shape",
+      "Control bur wear"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 66,
+    "q": "Which post-processing step is essential for 3D printed surgical guides?",
+    "choices": [
+      "Polishing only",
+      "Curing in light box to reach full strength and biocompatibility",
+      "Air drying",
+      "Heat pressing"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 67,
+    "q": "Which file format is standard for CBCT imaging?",
+    "choices": [
+      "STL",
+      "DICOM",
+      "PDF",
+      "JPEG"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 68,
+    "q": "The biggest challenge of scanning edentulous ridges digitally is:",
+    "choices": [
+      "Soft tissue mobility and lack of landmarks",
+      "Shade mismatch",
+      "STL size",
+      "Printer calibration"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 69,
+    "q": "Which resin is used for try-in of digital dentures?",
+    "choices": [
+      "Flexible gingival resin",
+      "Tooth-colored PMMA resin",
+      "Clear or tooth-shaded printable resin",
+      "Surgical guide resin"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 70,
+    "q": "What is the main risk of improper curing of printed dentures?",
+    "choices": [
+      "Shade mismatch",
+      "Residual monomer and reduced strength",
+      "Cannot be polished",
+      "STL compression"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 71,
+    "q": "Which process provides the highest precision for implant-supported frameworks?",
+    "choices": [
+      "Milling from titanium blanks",
+      "SLA printing in resin",
+      "3D printing zirconia directly",
+      "Wax pressing"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 72,
+    "q": "Which type of scan is used to capture both teeth and soft tissue in motion?",
+    "choices": [
+      "Panoramic scan",
+      "Dynamic intraoral scan",
+      "CBCT scan",
+      "STL mesh smoothing"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 73,
+    "q": "The main advantage of digital wax-up previews for patients is:",
+    "choices": [
+      "Require no software",
+      "Immediate visualization of esthetics and function",
+      "Stronger restorations",
+      "Less cost always"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 74,
+    "q": "Which 3D printing issue occurs if supports are insufficient?",
+    "choices": [
+      "Color mismatch",
+      "Warping and deformation",
+      "Overpolishing",
+      "Increased translucency"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 75,
+    "q": "Which CAM process allows hybrid abutment crowns with zirconia and titanium bases?",
+    "choices": [
+      "Milling only",
+      "CAD nesting",
+      "Bonding milled zirconia to titanium base",
+      "SLA printing"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 76,
+    "q": "The purpose of “mesh repair” in CAD is:",
+    "choices": [
+      "Correct STL file errors before manufacturing",
+      "Increase translucency",
+      "Define margin",
+      "Save toolpath"
+    ],
+    "answer": 0
+  },
+  {
+    "id": 77,
+    "q": "Which material is least suited for long-term fixed prostheses in digital dentistry?",
+    "choices": [
+      "Monolithic zirconia",
+      "Lithium disilicate",
+      "3D printed temporary resin",
+      "Titanium"
+    ],
+    "answer": 2
+  },
+  {
+    "id": 78,
+    "q": "Which factor most affects long-term accuracy of intraoral scanners?",
+    "choices": [
+      "File size of STL",
+      "Regular calibration and maintenance",
+      "Milling tool size",
+      "Color of enamel"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 79,
+    "q": "Which digital denture workflow step ensures correct vertical dimension?",
+    "choices": [
+      "STL export",
+      "Digital try-in or printed try-in dentures",
+      "Milling only",
+      "CBCT scanning"
+    ],
+    "answer": 1
+  },
+  {
+    "id": 80,
+    "q": "What is the most common advantage cited for full-digital workflows in dental labs?",
+    "choices": [
+      "Unlimited shade options",
+      "Efficiency, reproducibility, and digital storage of designs",
+      "No need for technicians",
+      "Eliminates need for verification"
+    ],
+    "answer": 1
+  }
+];
+
+    const state = { index: 0, answers: {}, finished: false, passPct: 70 };
+
+    const stage = document.getElementById('stage');
+    const bar = document.getElementById('bar');
+    const counter = document.getElementById('counter');
+    const jsonFile = document.getElementById('jsonFile');
+    const downloadSample = document.getElementById('downloadSample');
+    const csvBox = document.getElementById('csvBox');
+    const loadCsv = document.getElementById('loadCsv');
+    const resetBtn = document.getElementById('resetBtn');
+    const passInput = document.getElementById('passInput');
+
+    function save(){ localStorage.setItem(TEST_ID, JSON.stringify({ QUESTIONS, state })); }
+    function load(){ try{ const raw = localStorage.getItem(TEST_ID); if(!raw) return; const obj = JSON.parse(raw); if(Array.isArray(obj.QUESTIONS) && obj.state){ QUESTIONS=obj.QUESTIONS; Object.assign(state, obj.state); } }catch(e){ console.warn('load fail', e) } }
+
+    function render(){
+      counter.textContent = `${Math.min(state.index+1, QUESTIONS.length)} / ${QUESTIONS.length}`;
+      const pct = Math.min(100, Math.round((state.index)/Math.max(1, QUESTIONS.length)*100));
+      bar.style.width = pct + '%';
+      if(state.finished) return renderResults();
+      const q = QUESTIONS[state.index];
+      if(!q) return grade();
+      stage.innerHTML = `
+        <div class="q-num">Question ${state.index+1} of ${QUESTIONS.length}</div>
+        <div class="q-text">${escapeHTML(q.q)}</div>
+        <div class="choices" role="group" aria-label="Choices">
+          ${q.choices.map((t,i)=>`
+            <label class="choice">
+              <input type="radio" name="choice" ${state.answers[q.id]===i?'checked':''} data-idx="${i}" aria-label="Choice ${i+1}">
+              <span>${escapeHTML(t)}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div class="controls">
+          <button id="prevBtn" ${state.index===0?'disabled':''}>Previous</button>
+          <button id="nextBtn" class="primary" ${state.answers[q.id]===undefined?'disabled':''}>${state.index===QUESTIONS.length-1?'Finish':'Next'}</button>
+        </div>`;
+      stage.querySelectorAll('input[name="choice"]').forEach(el=>{ el.addEventListener('change',()=>{ state.answers[q.id]=Number(el.dataset.idx); stage.querySelector('#nextBtn').disabled=false; save(); }); });
+      stage.querySelector('#prevBtn').addEventListener('click',()=>{ if(state.index>0){ state.index--; save(); render(); } });
+      stage.querySelector('#nextBtn').addEventListener('click',()=>{ if(state.index<QUESTIONS.length-1){ state.index++; save(); render(); } else grade(); });
+    }
+
+    function grade(){ state.finished=true; save(); render(); }
+
+    function renderResults(){
+      const total = QUESTIONS.length; let correct = 0;
+      const rows = QUESTIONS.map((q,i)=>{ const picked = state.answers[q.id]; const isRight = picked===q.answer; if(isRight) correct++; return `<tr class="${isRight?'right':'wrong'}">
+          <td>${i+1}</td><td>${escapeHTML(q.q)}</td>
+          <td>${picked!=null?escapeHTML(q.choices[picked]):'<em class="muted">No answer</em>'}</td>
+          <td>${escapeHTML(q.choices[q.answer])}</td></tr>`; }).join('');
+      const pct = Math.round((correct/Math.max(1,total))*100);
+      const passed = pct >= state.passPct;
+      stage.innerHTML = `
+        <section class="results">
+          <div class="q-num">Results</div>
+          <h2>${passed?'<span class="pass">Passed</span>':'<span class="fail">Not passed</span>'}</h2>
+          <div class="stats">
+            <div class="stat"><div class="muted small">Score</div><b>${correct} / ${total}</b></div>
+            <div class="stat"><div class="muted small">Percent</div><b>${pct}%</b> (required ${state.passPct}%)</div>
+          </div>
+          <div class="controls">
+            <button id="reviewBtn">Review answers</button>
+            <button id="retakeBtn" class="primary">Retake</button>
+            <button id="exportCsvBtn">Download results CSV</button>
+          </div>
+          <details style="margin-top:14px">
+            <summary><strong>Breakdown</strong></summary>
+            <table>
+              <thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </details>
+        </section>`;
+      document.getElementById('retakeBtn').onclick = ()=>{ state.index=0; state.answers={}; state.finished=false; save(); render(); };
+      document.getElementById('reviewBtn').onclick = ()=>{ state.finished=false; state.index=0; save(); render(); };
+      document.getElementById('exportCsvBtn').onclick = ()=>{ const lines=['question_number,question_text,your_answer,correct_answer,correct']; QUESTIONS.forEach((q,i)=>{ const picked=state.answers[q.id]; const ya=picked!=null?q.choices[picked]:''; const ca=q.choices[q.answer]; const ok=picked===q.answer?'TRUE':'FALSE'; lines.push(`${i+1},"${q.q.replaceAll('"','""')}","${(ya or '').replaceAll('"','""')}","${ca.replaceAll('"','""')}",${ok}`); }); downloadText('results.csv', lines.join('\n')); };
+      counter.textContent = `${QUESTIONS.length} / ${QUESTIONS.length}`; bar.style.width='100%';
+    }
+
+    jsonFile.addEventListener('change', async (e)=>{ const file=e.target.files?.[0]; if(!file) return; try{ const txt=await file.text(); const data=JSON.parse(txt); if(!Array.isArray(data)) throw new Error('JSON must be an array'); QUESTIONS=data.map(normalizeQ); state.index=0; state.answers={}; state.finished=false; save(); render(); }catch(err){ alert('Invalid JSON: '+err.message); } jsonFile.value=''; });
+    downloadSample.addEventListener('click',()=>{ const sample = JSON.stringify(QUESTIONS, null, 2); downloadText('questions.sample.json', sample); });
+    loadCsv.addEventListener('click',()=>{ try{ const rows = csvBox.value.split(/\r?\n/).map(r=>r.trim()).filter(Boolean); if(rows.length===0) return alert('Paste CSV rows first.'); const parsed = rows.map((r,idx)=>{ const cols = splitCsv(r); if(cols.length<6) throw new Error(`Row ${idx+1} needs 6 columns`); const [q,c1,c2,c3,c4,ans]=cols; const aIdx=Number(ans)-1; if(!(aIdx>=0 && aIdx<4)) throw new Error(`Row ${idx+1} has invalid answer index '${ans}'`); return normalizeQ({ q, choices:[c1,c2,c3,c4], answer:aIdx }); }); QUESTIONS = parsed.map((q,i)=> ({...q, id:i+1})); state.index=0; state.answers={}; state.finished=false; save(); render(); }catch(e){ alert(e.message); } });
+    resetBtn.addEventListener('click',()=>{ if(confirm('Reset current test, answers, and progress?')){ localStorage.removeItem(TEST_ID); location.reload(); } });
+    passInput.addEventListener('change',()=>{ const v = Math.max(1, Math.min(100, Number(passInput.value)||70)); state.passPct=v; passInput.value=v; save(); });
+
+    function escapeHTML(s){ return String(s).replace(/[&<>\"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c])); }
+    function downloadText(filename, text){ const blob=new Blob([text],{type:'text/plain'}); const url=URL.createObjectURL(blob); const a=Object.assign(document.createElement('a'),{href:url,download:filename}); document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+    function normalizeQ(obj){ if(!obj) throw new Error('Missing question'); const q=String(obj.q??obj.question??'').trim(); const choices=obj.choices??obj.options??[]; const ans=Number(obj.answer ?? obj.answerIndex ?? obj.correct ?? obj.key); if(!q) throw new Error('Question text required'); if(!Array.isArray(choices) || choices.length!==4) throw new Error('Choices must be an array of 4 strings'); if(!(ans>=0 && ans<4)) throw new Error('Answer must be 0-3 index'); return { id: obj.id??Date.now(), q, choices: choices.map(String), answer: ans }; }
+    function splitCsv(line){ const out=[]; let cur=''; let inQ=false; for(let i=0;i<line.length;i++){ const ch=line[i]; if(ch=='"'){ if(inQ && line[i+1]=='"'){ cur+='"'; i++; } else inQ=!inQ; } else if(ch===',' && !inQ){ out.push(cur); cur=''; } else { cur+=ch; } } out.push(cur); return out.map(s=>s.trim()); }
+    load(); state.passPct = Math.max(1, Math.min(100, Number(state.passPct)||70)); passInput.value = state.passPct; QUESTIONS = QUESTIONS.map((q,i)=> ({...q, id:i+1})); render();
+  </script>
+</body>
+</html>
